@@ -1,1 +1,5 @@
-sshd -E $PREFIX/var/log/sshd.log
+#!/data/data/com.termux/files/usr/bin/sh
+# Written by tboot's install.sh, then managed by Ansible (os_termux).
+# Keep the two copies identical.
+termux-wake-lock
+sshd -E "$PREFIX/var/log/sshd.log"
