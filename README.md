@@ -1,44 +1,68 @@
-# This is a repository to utilize Termux & Termux-Boot.
-## This repository contains ccminer optimized for cortex-a73 & cortex-a53 along with configuration to mine VerusCoin on boot.
-### This method actually opens a Termux session instead of just a task.
+# tboot
 
+Bootstraps an Android phone running [Termux](https://termux.dev) far enough for
+Ansible to manage it: sshd on port 8022 with controller's SSH key, Python for
+Ansible's modules, and a [Termux:Boot](https://github.com/termux/termux-boot)
+script that starts sshd at boot.
 
-1. Download & Install: Termux & Termux-Boot:
-   - [Termux](https://github.com/termux/termux-app/releases/download/v0.118.3/termux-app_v0.118.3+github-debug_arm64-v8a.apk)
+Everything after that, mining included, comes from the `os_termux` and
+`app_primo_miner` roles in reversion-network. Those roles take over the files
+this installer writes, so `install.sh` and `.termux/boot/start-sshd` must stay in
+step with `os_termux` (its README lists what's shared).
 
-   - [Termux-Boot](https://github.com/termux/termux-boot/releases/download/v0.8.1/termux-boot-app_v0.8.1+github.debug.apk)
+## 1. Install the apps
 
-   ![](images/Screenshot_20250109_201549_Termux_Boot.png)
+Install Termux and Termux:Boot from the same source. Termux plugins only work
+with a Termux build signed by the same key.
 
-2. Prepare the apps:
-   - Open `Termux-Boot` for first time, allow any permissions requested.
+- [Termux](https://github.com/termux/termux-app/releases)
+- [Termux:Boot](https://github.com/termux/termux-boot/releases)
 
-   ![](images/Screenshot_20250109_201613_TermuxBoot.png)
+![](images/Screenshot_20250109_201549_Termux_Boot.png)
 
+## 2. Prepare the phone (by hand: none of this can be scripted)
 
-   - Then open `Termux` for first time, allow any permissions requested.
+- Open **Termux:Boot** once and allow what it asks for. It only runs boot
+  scripts after it has been opened once.
 
-   ![](images/Screenshot_20250109_203143_Termux.png)
+  ![](images/Screenshot_20250109_201613_TermuxBoot.png)
 
+- Open **Termux** once and allow what it asks for.
 
-   - Now in phone's `Settings > Apps` find `Termux-Boot` and then `App battery usage` or `Battery` set to `Unrestricted`or `Not optimize`.
+  ![](images/Screenshot_20250109_203143_Termux.png)
 
-   ![](images/Screenshot_20250109_202352_Settings.png)
+- In **Settings > Apps**, set the battery usage of both **Termux:Boot** and
+  **Termux** to **Unrestricted** (or **Not optimized**).
 
+  ![](images/Screenshot_20250109_202352_Settings.png)
+  ![](images/Screenshot_20250109_202414_Settings.png)
 
-   - Now repeat step above for the app `Termux` aswell.
+- Turn on **Display over other apps** (**Appear on top**) for **Termux**. The
+  boot script that opens the terminal needs it.
 
-   ![](images/Screenshot_20250109_202414_Settings.png)
+  ![](images/Screenshot_20250109_212656_Settings.jpg)
 
-   - Lastly but very important to `Allow` or `On` the `Appear on top` or `Display over other apps` setting for `Termux`.
+- Join the Wi-Fi network and set its privacy option to **Use device MAC**, so
+  the phone keeps the address its DHCP reservation is tied to. Note the MAC:
+  Termux isn't allowed to read it.
 
-   ![](images/Screenshot_20250109_212656_Settings.jpg)
+## 3. Run the installer
 
+In Termux:
 
-3. Edit your config.json and then this readme to include your own fork.
-
-4. Now open `Termux` and run the installer with:
 ```
-curl -o- -k https://raw.githubusercontent.com/hyclak/tboot/main/install.sh | bash && cd ~/ccminer
+curl -fsSL https://raw.githubusercontent.com/hyclak/tboot/main/install.sh | bash
 ```
-5. When the intallation is complete then can reboot.
+
+It prints the phone's Termux user (`u0_aNNN`) at the end. sshd is already
+running, so there's no need to reboot.
+
+## 4. Hand over to Ansible
+
+In reversion-network, add the phone to `network_hosts` (with the MAC), set
+`ansible_user` in its `host_vars`, add it under `hw_hmd_vibe` in
+`inventory/hosts.yml`, and run:
+
+```
+ansible-playbook -i inventory site.yml --tags os-termux,app-primo-miner --limit <phone>
+```
